@@ -601,10 +601,15 @@ class DiaClient:
 
     def _chat_stream(self, payload: dict, *, url: str | None = None,
                      path: str | None = None,
-                     session_id: str | None = None) -> tuple[int, list[dict]]:
-        """整包收集：非流式与辅助任务用；限流退避、失败换号。"""
+                     session_id: str | None = None,
+                     account_id: str | None = None) -> tuple[int, list[dict]]:
+        """整包收集：非流式与辅助任务用；限流退避、失败换号。
+
+        account_id 指定时只测这个账号：绕开粘性会话，也不写回绑定。
+        """
         endpoint = self._endpoint_path(url, path)
-        ordered = self._account_order(session_id or "")
+        explicit_account = bool(account_id)
+        ordered = [account_id] if account_id else self._account_order(session_id or "")
         max_retries = int(self._opt("max_retries", 2))
         last: DiaError | None = None
         for index, account_id in enumerate(ordered):
@@ -616,8 +621,8 @@ class DiaClient:
                     self.use_account(account_id)
                     status, events = self._chat_stream_once(
                         payload, url=url, path=path, session_id=session_id)
-                    # 成功后把这个会话钉在这个账号上
-                    if session_id:
+                    # 成功后把这个会话钉在这个账号上；指定账号的探测不写绑定
+                    if session_id and not explicit_account:
                         self.auth.bind_session(session_id, account_id)
                     log.info(
                         "POST %s account=%s status=%s events=%d",
@@ -628,7 +633,7 @@ class DiaClient:
                     last = exc
                     action = self._retry_or_failover(
                         exc, retry, max_retries, index, ordered, account_id,
-                        session_id=session_id or "")
+                        session_id="" if explicit_account else (session_id or ""))
                     if action == "retry":
                         retry += 1
                         continue
@@ -842,8 +847,12 @@ class DiaClient:
             return given
         return _stable_session_id("", body.get("messages"))
 
-    def complete(self, body: dict, headers: Any = None) -> dict:
-        """Non-streaming: collect the SSE events and build one Anthropic message."""
+    def complete(self, body: dict, headers: Any = None,
+                 account_id: str | None = None) -> dict:
+        """Non-streaming: collect the SSE events and build one Anthropic message.
+
+        account_id 指定时绕过粘性会话，只用这个账号，且不写回会话绑定。
+        """
         session_id = self._resolve_session(body, headers)
         device_id, account_uuid = self._identity()
         payload = build_chat_payload(
@@ -852,7 +861,8 @@ class DiaClient:
             device_id=device_id, account_uuid=account_uuid,
         )
         payload["stream"] = True  # Dia always returns SSE; collect it.
-        _status, events = self._chat_stream(payload, session_id=session_id)
+        _status, events = self._chat_stream(
+            payload, session_id=session_id, account_id=account_id)
         actual_model = str(payload.get("model") or "")
         blocks: dict[int, dict] = {}
         json_buf: dict[int, list[str]] = {}

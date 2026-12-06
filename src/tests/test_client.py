@@ -403,6 +403,26 @@ def test_sticky_session_429_switches_within_request() -> None:
               client.auth.account_disabled("a"))
 
 
+def test_progress_test_uses_explicit_account() -> None:
+    """指定账号探测：即使会话绑在别的账号上，也只走指定账号且不写绑定。"""
+    with tempfile.TemporaryDirectory() as root:
+        settings = SimpleNamespace(backoff_base=0.0, backoff_max=0.0, max_retries=0)
+        client = _bare_client(_two_account_state(Path(root)), settings)
+
+        def fake_once(payload, **kw):
+            client.calls.append(client.auth.current_account_id())
+            return 200, []
+
+        client._chat_stream_once = fake_once
+        client.auth.bind_session("probe-session", "a")
+
+        client._chat_stream({}, session_id="probe-session", account_id="b")
+        check("explicit account overrides sticky binding",
+              client.calls == ["b"], str(client.calls))
+        check("explicit probe does not rewrite binding",
+              client.auth.session_account("probe-session") == "a")
+
+
 def test_sticky_session_ttl() -> None:
     """绑定超时或格式不对就清理；0 表示不限时。"""
     import time
@@ -627,7 +647,8 @@ def test_tool_bridge() -> None:
         def __init__(self) -> None:
             self.settings = SimpleNamespace()
 
-        def _chat_stream(self, payload, url=None, path=None, session_id=None):
+        def _chat_stream(self, payload, url=None, path=None, session_id=None,
+                         account_id=None):
             return 200, iter(events)
 
     message = FakeClient().complete({"model": "claude-opus-5-5",
@@ -1227,6 +1248,7 @@ if __name__ == "__main__":
     test_auto_select_account()
     test_sticky_session()
     test_sticky_session_429_switches_within_request()
+    test_progress_test_uses_explicit_account()
     test_sticky_session_ttl()
     test_cloudflare_block()
     test_tool_filter()

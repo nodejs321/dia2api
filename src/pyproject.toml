@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "src"
-version = "1.0.4"
+version = "1.0.5"
 description = "Anthropic-compatible API server backed by Dia automation"
 requires-python = ">=3.10"
 dependencies = [

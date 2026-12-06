@@ -150,9 +150,7 @@ def create_app(settings: Settings) -> FastAPI:
         }
         try:
             def run():
-                dia_auth.switch_account(account_id)
-                client.use_account(account_id)
-                result = client.complete(probe)
+                result = client.complete(probe, account_id=account_id)
                 reply = "".join(
                     str(block.get("text") or "")
                     for block in result.get("content", [])
