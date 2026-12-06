@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dia2API</title>
+<style>
+:root{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f4f6f9;--fg:#17191c;--card:#fff;--line:#e4e8ee;--muted:#6b7280;--accent:#4f6ef7;--soft:#eef1f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg)}
+.wrap{max-width:960px;margin:0 auto;padding:16px 18px 40px}
+header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+h1{font-size:20px;margin:0;letter-spacing:-.2px}h2{font-size:14px;margin:0 0 8px;letter-spacing:.2px}
+.card>h2:first-child{display:flex;align-items:center;gap:7px}
+.card>h2:first-child::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent)}
+.muted{color:var(--muted);font-size:12.5px}
+.ver{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--soft);color:#394150;font-family:ui-monospace,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin:10px 0;box-shadow:0 2px 10px #17202a06}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 10px;flex-wrap:wrap;background:var(--soft);border-radius:10px 10px 0 0;padding:4px 4px 0}
+.tabs button{border-radius:8px 8px 0 0;padding:8px 16px;background:transparent;color:var(--muted);font-size:14px}
+.tabs button:hover:not(:disabled){background:var(--soft);color:var(--fg)}
+.tabs button.active,.tabs button.active:hover{background:var(--card);color:var(--fg);box-shadow:inset 0 -2px var(--accent)}
+.tabpane.hidden{display:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+input,textarea,select{font:inherit;border:1px solid #c9cdd3;border-radius:8px;padding:8px 10px;background:var(--card);color:var(--fg);width:100%}
+select{flex:1;min-width:150px;width:auto}
+.checkout{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.checkrow{display:flex;gap:8px;align-items:center;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.checkrow .tag{margin-left:auto}
+input{flex:1;min-width:180px}textarea{resize:vertical}
+input.num{flex:0 0 auto;width:80px;min-width:0;padding:7px 9px}
+.check{display:flex;align-items:center;gap:6px;font-size:14px}
+.check input{flex:0 0 auto;width:auto;min-width:0}
+button{border:0;border-radius:8px;padding:7px 13px;background:#222;color:#fff;font:inherit;cursor:pointer;transition:background .12s,opacity .12s}
+button:hover:not(:disabled){background:#333}
+button.secondary{background:var(--soft);color:var(--fg)}
+button.secondary:hover:not(:disabled){background:#e2e6ee}
+button.danger{background:#fdeaea;color:#a52323}
+button.danger:hover:not(:disabled){background:#f9d5d5}
+button:disabled{opacity:.45;cursor:wait}
+.status{min-height:14px;margin-top:4px;color:#394150;font-size:12px;white-space:pre-wrap}
+.status.error{color:#a52323}
+#testResult{padding:7px 10px;border-radius:8px;background:var(--soft);font-size:12.5px}
+#testResult.error{background:#fdeaea;color:#a52323}
+.hidden{display:none!important}
+body.modal-open{overflow:hidden}
+.modal{position:fixed;inset:0;background:#00000066;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(540px,100%);max-height:90vh;overflow:auto;box-shadow:0 16px 48px #00000040}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.modal-head h2{margin:0}
+.modal-box input,.modal-box textarea{margin-top:8px}
+.warnbox{background:#fff7e6;color:#8a5a00;border-radius:9px;padding:9px 11px;font-size:13px;margin:10px 0;line-height:1.5}
+.accounts{display:flex;flex-direction:column;gap:8px}
+.account{display:flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px 10px;transition:border-color .12s,background .12s}
+.account:hover{border-color:#c8cdd6}
+.account.active{border-color:var(--accent);background:#f3f5ff}
+.account .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.tag{font-size:12px;padding:2px 7px;border-radius:20px;background:var(--soft);color:#394150;white-space:nowrap}
+.tag.ok{background:#e5f6ea;color:#1a7a35}
+.tag.bad{background:#fdeaea;color:#a52323}
+.messages{height:180px;overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:9px;padding:10px;margin:6px 0;background:linear-gradient(#fafbfd,#f7f9fc)}
+.bubble{padding:7px 10px;border-radius:10px;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.bubble.user{background:#e7edfb;margin-left:10%;border-bottom-right-radius:3px}
+.bubble.assistant{background:#f0f1f3;margin-right:10%;border-bottom-left-radius:3px}
+.bubble .by{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:10px;color:#8b93a0;margin-top:3px}
+.bubble .model{font-family:ui-monospace,Consolas,monospace;background:#e4e7ec;border-radius:5px;padding:1px 6px;color:#394150}
+.empty{color:var(--muted);font-size:12px;text-align:center;padding:14px 10px}
+.chatbar{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.chatbar select{max-width:240px}
+.composer{display:flex;gap:8px;align-items:center;margin-top:6px}
+.composer textarea{flex:1;height:34px;min-height:34px;max-height:34px;padding:6px 9px;resize:none;line-height:22px}
+.composer button{flex:0 0 auto;min-width:64px}
+.logs{height:min(62vh,560px);overflow:auto;background:#111418;color:#c8d3e0;border-radius:9px;padding:10px 12px;margin-top:10px;font:12px/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #000}
+.logs .warn{color:#ffb74d}.logs .error{color:#ff6b6b}
+.logs .info{color:#8fb8e8}
+.logs .line{padding:1px 0;border-bottom:1px solid #ffffff08}
+.logsempty{color:#5c6672;text-align:center;padding:36px 10px;font-size:12.5px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8b939f;margin-right:5px;vertical-align:middle}
+.dot.on{background:#35c46a}.dot.off{background:#e06b6b}
+.result{margin:10px 0 0;padding:10px;background:var(--soft);border-radius:9px;font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+@media(max-width:720px){
+  .wrap{padding:12px 12px 32px}
+  h1{font-size:19px}
+  .card{padding:13px;border-radius:12px}
+  .bubble.user{margin-left:0}.bubble.assistant{margin-right:0}
+  .chatbar{flex-wrap:wrap}
+  .chatbar select{max-width:none}
+  .composer textarea{min-width:0}
+  .logs{height:58vh}
+  .account{flex-wrap:wrap}
+  .account .who{flex:1 1 100%}
+  .account button{padding:7px 10px;font-size:13px}
+  input{min-width:0}
+  .row > button{flex:1 1 auto}
+  .modal{padding:10px}
+  .modal-box{padding:14px;max-height:92vh}
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#121416;--fg:#f4f5f7;--card:#1b1e21;--line:#34383d;--muted:#aeb4bc;--soft:#2a2f35}
+  input,textarea,select{background:#202428;color:var(--fg);border-color:#464b52}
+  .account,.messages{border-color:#34383d}
+  .messages{background:#191d21}
+  button:hover:not(:disabled){background:#333}
+  button.secondary:hover:not(:disabled){background:#3d434b}
+  button.danger{background:#3a2424;color:#ff8a8a}
+  button.danger:hover:not(:disabled){background:#4a2a2a}
+  .account.active{background:#222c43;border-color:var(--accent)}
+  button.secondary,.bubble.assistant{background:#353a40;color:var(--fg)}
+  .bubble.user{background:#23334d}
+  .bubble .model{background:#3d434b;color:#d7dce4}
+  .tag{background:#353a40;color:#d7dce4}
+  .ver{background:#353a40;color:#d7dce4}
+  .status{color:#c7ced8}
+  #testResult{background:#2a2f35}
+  #testResult.error{background:#3a2424;color:#ff8a8a}
+  .warnbox{background:#2e2410;color:#e8c27a}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Dia2API</h1>
+    <span class="ver" id="ver">v…</span>
+    <span class="muted">Dia 账号管理 · 对话 · aiproxy</span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="active" data-tab="accounts" role="tab">账号</button>
+    <button type="button" data-tab="settings" role="tab">设置</button>
+    <button type="button" data-tab="chat" role="tab">对话</button>
+    <button type="button" data-tab="logs" role="tab">日志</button>
+  </div>
+
+  <div class="tabpane" data-pane="accounts">
+  <section class="card">
+    <h2>账号</h2>
+    <div id="accounts" class="accounts"></div>
+    <div class="row"><button id="addAccount" type="button">添加账号</button></div>
+    <div id="testResult" class="status hidden" role="status" aria-live="polite"></div>
+    <div id="accountStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>自动注册 <span class="muted">实验性</span></h2>
+    <div class="muted">由脚本生成邮箱并注册，导入结果显示在最终授权页，可在那里继续下一个。</div>
+    <div class="row">
+      <button id="autoReg" type="button">开始自动注册</button>
+      <span id="autoRegStatus" class="status" role="status"></span>
+    </div>
+    <div class="warnbox" id="autoRegHint">
+      <strong>实验性功能。</strong>同一 IP 下可能有注册数量限制，失败是正常现象；换 IP 后往往就能继续，限制未必出在邮箱域名上。大量注册也可能触发 Atlassian 风控。<br>
+      随包分发的脚本需要自己填 <code>API_BASE</code> 与 <code>MAIL_API</code>，换收件域名时记得同步头部 <code>@connect</code>；改完装进 ScriptCat 并刷新本页。未检测到脚本会提示手动安装。
+    </div>
+  </section>
+
+  <div id="addModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="addTitle">添加账号</h2>
+        <button id="modalClose" class="secondary" type="button">关闭</button>
+      </div>
+      <div class="muted">填邮箱 → 获取登录链接并手动打开 → 完成 Atlassian 登录 → 复制回跳地址粘贴到下方 → 完成登录。</div>
+      <div class="warnbox">如果浏览器已经登录过 Dia/Atlassian，可能处于登录态导致账号直接跳转登录成功；请先清理该站点 cookie 或退出登录，再重试。</div>
+      <input id="email" type="text" inputmode="email" name="dia2api_user" autocomplete="off" placeholder="邮箱" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
+      <input id="accName" type="text" autocomplete="off" placeholder="名字（可选，用于区分账号）" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
+      <div class="row"><button id="sso" type="button">获取登录链接</button></div>
+      <div id="loginLink" class="result hidden"><a id="loginLinkA" href="#" target="_blank" rel="noopener" style="color:var(--accent);word-break:break-all"></a></div>
+      <textarea id="callback" rows="2" placeholder="粘贴回跳 URL，或 code|state" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
+      <div class="row"><button id="complete" type="button">完成登录</button></div>
+      <div id="authStatus" class="status" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  </div><!-- /accounts pane -->
+
+  <div class="tabpane hidden" data-pane="settings">
+  <section class="card">
+    <h2>失败处理</h2>
+    <div class="muted">请求失败自动换下一个账号；429 的账号会被禁用并跳过，直到在账号页手动恢复。</div>
+    <div class="row">
+      <label class="muted">退避基础(秒) <input id="backoffBase" class="num" type="number" min="0" max="60" step="0.5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
+      <label class="muted">退避上限(秒) <input id="backoffMax" class="num" type="number" min="0" max="120" step="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
+      <label class="muted">最大重试 <input id="maxRetries" class="num" type="number" min="0" max="10" step="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
+    </div>
+    <div class="row"><button id="saveSettings" type="button">保存</button><span id="settingsStatus" class="status" role="status"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>代理</h2>
+    <div class="row">
+      <label class="check"><input type="radio" name="proxyMode" value="system" checked> 跟随系统</label>
+      <label class="check"><input type="radio" name="proxyMode" value="fixed"> 固定地址</label>
+      <label class="check"><input type="radio" name="proxyMode" value="none"> 直连</label>
+    </div>
+    <div class="row"><input id="proxyUrl" type="text" placeholder="http://127.0.0.1:7890" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></div>
+    <div class="row"><button id="syncProxy" class="secondary" type="button">同步系统代理</button><button id="saveProxy" type="button">保存</button><span id="proxyStatus" class="status" role="status"></span></div>
+    <div class="muted" id="proxyHint"></div>
+    <div class="muted">使用代理时不校验证书链（本地代理会重签 TLS）；直连时正常校验。</div>
+  </section>
+
+  <section class="card">
+    <h2>工具桥接</h2>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="toolBridge" checked autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"> 提示词桥接 <span class="muted">Dia 白名单外的工具写进系统提示，用 &lt;client_tool_call&gt; 回传调用；关闭后这些工具会被丢弃</span></label>
+    </div>
+    <div class="row"><button id="saveBridge" type="button">保存</button><span id="bridgeStatus" class="status" role="status"></span></div>
+  </section>
+  </div><!-- /settings pane -->
+
+  <div class="tabpane hidden" data-pane="chat">
+  <section class="card chatcard">
+    <h2>对话 <span class="muted" style="font-weight:400">/v1/messages</span></h2>
+    <div class="chatbar">
+      <span class="muted">模型</span>
+      <select id="modelSelect" aria-label="选择模型"></select>
+    </div>
+    <div id="messages" class="messages" aria-live="polite"><div class="empty" id="chatEmpty">选择模型后发送消息，Enter 发送。</div></div>
+    <div class="composer">
+      <textarea id="prompt" rows="1" placeholder="输入消息，Enter 发送" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
+      <button id="send" type="button" disabled>发送</button>
+    </div>
+    <div id="messageStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin:0">
+      <h2 style="margin:0">模型检测</h2>
+      <button id="checkModels" type="button">检测全部</button>
+    </div>
+    <div class="muted">逐个向模型发最小请求，看哪些可用、哪些报错。</div>
+    <div class="row">
+      <input id="checkModelInput" type="text" placeholder="模型 id，如 claude-fable-5-2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
+      <button id="checkOne" type="button">检测此模型</button>
+    </div>
+    <div id="checkStatus" class="status" role="status"></div>
+    <div id="checkOut" class="checkout"></div>
+  </section>
+
+  <section class="card">
+    <h2>上下文摘要 <span class="muted" style="font-weight:400">/aiproxy · supertabs</span></h2>
+    <div class="muted" style="margin-bottom:8px">调用 <code>/aiproxy</code>（response_context_labels），为回复上方的上下文网格生成标题与摘要标签。</div>
+    <textarea id="apQuestion" rows="2" placeholder="用户问题" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
+    <textarea id="apAnswer" rows="2" placeholder="助手回复" style="margin-top:8px" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
+    <textarea id="apCells" rows="2" placeholder='可选：cells JSON，如 [{"id":"c1","details":"..."}]' style="margin-top:8px" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
+    <div class="row"><input id="apHeader" type="text" placeholder="可选：当前 header" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"><button id="apSend" type="button">生成标签</button></div>
+    <div id="apStatus" class="status" role="status" aria-live="polite"></div>
+    <pre id="apOut" class="result hidden"></pre>
+  </section>
+  </div><!-- /chat pane -->
+
+  <div class="tabpane hidden" data-pane="logs">
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin:0">
+      <h2 style="margin:0">日志</h2>
+      <div class="row" style="margin:0">
+        <span id="logState" class="muted"><span id="logDot" class="dot"></span><span id="logStateText">连接中…</span></span>
+        <label class="check"><input type="checkbox" id="logFollow" checked> 自动滚动</label>
+        <button id="logClear" class="secondary" type="button">清空</button>
+      </div>
+    </div>
+    <div id="logs" class="logs" aria-live="off"><div id="logsEmpty" class="logsempty">等待日志…</div></div>
+  </section>
+  </div><!-- /logs pane -->
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const TABS=["accounts","settings","chat","logs"];
+function selectTab(name, updateUrl=true) {
+  if(!TABS.includes(name))name="accounts";
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("hidden",p.dataset.pane!==name));
+  if(updateUrl && location.hash!=="#"+name) location.hash=name;
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
+window.addEventListener("hashchange",()=>selectTab(location.hash.slice(1),false));
+selectTab(location.hash.slice(1), false);
+document.querySelectorAll("input,textarea").forEach(el=>{
+  el.autocomplete="off"; el.autocorrect="off"; el.autocapitalize="off";
+  el.spellcheck=false;
+  el.setAttribute("data-lpignore","true"); el.setAttribute("data-1p-ignore","true");
+});
+let history = [];
+let accounts = [];
+
+async function api(path, body) {
+  const options = {headers:{"Content-Type":"application/json"}};
+  if (body !== undefined) {options.method="POST";options.body=JSON.stringify(body);}
+  const r = await fetch(path, options);
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error?.message || `HTTP ${r.status}`);
+  return data;
+}
+function setStatus(id, text, error=false) {
+  const n=$(id); n.textContent=text; n.classList.remove("hidden"); n.classList.toggle("error",error);
+}
+function bubble(role, text, by, model) {
+  const empty=$("chatEmpty"); if(empty)empty.remove();
+  const n=document.createElement("div"); n.className=`bubble ${role}`;
+  n.textContent=text;
+  if (by || model) {
+    const b=document.createElement("div"); b.className="by";
+    if (by) b.append(by);
+    if (model) {
+      const m=document.createElement("span"); m.className="model";
+      m.textContent=model; b.append(m);
+    }
+    n.append(b);
+  }
+  $("messages").append(n); $("messages").scrollTop=$("messages").scrollHeight;
+}
+function accountName(a) {return a.name||a.id||"Dia 账号";}
+function renderAccounts(data, preserveStatus=false) {
+  accounts=data.accounts||[];
+  const box=$("accounts"); box.replaceChildren();
+  for (const a of accounts) {
+    const row=document.createElement("div");
+    row.className="account";
+    const who=document.createElement("span"); who.className="who"; who.textContent=accountName(a);
+    let tag;
+    if(a.disabled){
+      tag=document.createElement("span"); tag.className="tag bad"; tag.textContent="已禁用（429）";
+    }else{
+      tag=document.createElement("span");
+      tag.className="tag "+(a.has_token?"ok":"bad");
+      tag.textContent=a.has_token?"已连接":"需重新登录";
+    }
+    const rf=document.createElement("button"); rf.className="secondary"; rf.textContent="刷新";
+    rf.onclick=()=>refreshAccount(a.id,rf);
+    if(a.disabled){
+      const rs=document.createElement("button"); rs.className="secondary"; rs.textContent="恢复";
+      rs.onclick=()=>runAccount("/auth/restore",{account_id:a.id});
+      row.append(who,tag,rs,rf);
+    }else{
+      const te=document.createElement("button"); te.className="secondary"; te.textContent="测试";
+      te.onclick=()=>testAccount(a.id,te);
+      row.append(who,tag,te,rf);
+    }
+    const rm=document.createElement("button"); rm.className="danger"; rm.textContent="移除";
+    rm.onclick=()=>{if(confirm(`移除账号 ${accountName(a)}？`))runAccount("/auth/remove",{account_id:a.id});};
+    const rn=document.createElement("button"); rn.className="secondary"; rn.textContent="改名";
+    rn.onclick=()=>{
+      const next=prompt("账号名",accountName(a));
+      if(next===null)return;
+      const name=next.trim();
+      if(!name)return;
+      runAccount("/auth/rename",{account_id:a.id,name});
+    };
+    row.append(rn,rm); box.append(row);
+  }
+  // 没有 active 概念，只要有一个可用账号就能对话
+  $("send").disabled=!accounts.some(a=>a.has_token&&!a.disabled);
+  if(!preserveStatus) setStatus("accountStatus",accounts.length?`共 ${accounts.length} 个账号`:"尚无已连接账号");
+}
+async function reloadAccounts(preserveStatus=false) {renderAccounts(await api("/auth/accounts"),preserveStatus);}
+async function runAccount(path, body, okText) {
+  try {renderAccounts(await api(path,body)); if(okText)showToast(okText);}
+  catch(e){showToast(e.message,true);}
+}
+async function refreshAccount(id, btn) {
+  btn.disabled=true;
+  try {
+    await api("/auth/refresh",{account_id:id});
+    showToast("刷新成功");
+    await reloadAccounts(true);
+  } catch(e){showToast(e.message,true);}
+  finally{btn.disabled=false;}
+}
+let toastTimer=null;
+function showToast(text, error=false) {
+  if(toastTimer){clearTimeout(toastTimer);toastTimer=null;}
+  setStatus("testResult",text,error);
+  toastTimer=setTimeout(()=>{$("testResult").classList.add("hidden");toastTimer=null;},6000);
+}
+async function testAccount(id, btn) {
+  btn.disabled=true; setStatus("testResult","发送测试消息…");
+  try {
+    const r=await api("/auth/test",{account_id:id});
+    if(r.ok) showToast(`测试成功（${r.model||"默认模型"}）：${r.reply||"（有回复）"}`);
+    else showToast(`测试失败：${r.error||"无回复"}`,true);
+  } catch(e){showToast(e.message,true);}
+  finally {await reloadAccounts(true).catch(()=>{}); btn.disabled=false;}
+}
+let pendingEmail="", pendingState="";
+function openAddModal() {
+  $("addModal").classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  setStatus("authStatus","");
+  $("loginLink").classList.add("hidden");
+  $("callback").value="";
+  $("email").focus();
+}
+function closeAddModal() {
+  $("addModal").classList.add("hidden");
+  document.body.classList.remove("modal-open");
+}
+$("addAccount").onclick=openAddModal;
+$("autoReg").onclick=async()=>{
+  const reg=window.__diaRegistrar;
+  if(!reg||typeof reg.start!=="function"){
+    $("autoRegHint").classList.remove("hidden");
+    setStatus("autoRegStatus","未检测到脚本：请手动安装 Dia 注册机脚本（安装后刷新本页自动生效）",true);
+    return;
+  }
+  if(reg.isRunning&&reg.isRunning()){setStatus("autoRegStatus","已在自动注册中…");return;}
+  setStatus("autoRegStatus","正在生成邮箱并获取注册链接…");
+  try{
+    const r=await reg.start();
+    if(!r||!r.ok){setStatus("autoRegStatus","启动失败："+(r&&r.error||"未获取到注册链接"),true);return;}
+    setStatus("autoRegStatus","已打开注册页："+r.email);
+  }catch(e){setStatus("autoRegStatus","启动失败："+e.message,true);}
+};
+// 导入结果由脚本在最终授权页显示；回到本页时同步账号列表
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)return;
+  reloadAccounts(true).catch(()=>{});
+});
+$("modalClose").onclick=closeAddModal;
+$("addModal").addEventListener("click",e=>{if(e.target===$("addModal"))closeAddModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAddModal();});
+$("sso").onclick=async()=>{
+  const b=$("sso"); b.disabled=true;
+  try {
+    pendingEmail=$("email").value.trim();
+    if(!pendingEmail)throw new Error("请输入邮箱");
+    const flow=await api("/auth/method",{email:pendingEmail});
+    pendingState=flow.state||"";
+    const url=flow.redirect_url||"";
+    if(!url)throw new Error("登录链接为空");
+    $("loginLinkA").href=url; $("loginLinkA").textContent=url;
+    $("loginLink").classList.remove("hidden");
+    setStatus("authStatus","请手动打开上面的链接完成登录，完成后把回跳地址粘贴到下方。");
+  } catch(e){setStatus("authStatus",e.message,true);} finally{b.disabled=false;}
+};
+$("complete").onclick=async()=>{
+  const b=$("complete"); b.disabled=true;
+  try {
+    const value=$("callback").value.trim();
+    let code=value, state=pendingState;
+    if(/^https?:\/\//i.test(value)){
+      const url=new URL(value);
+      code=url.searchParams.get("code")||new URLSearchParams(url.hash.slice(1)).get("code")||"";
+      state=url.searchParams.get("state")||new URLSearchParams(url.hash.slice(1)).get("state")||state;
+    } else if(value.includes("|")){[code,state]=value.split("|",2);}
+    if(!pendingEmail||!code||!state)throw new Error("需要邮箱、code 和 state");
+    const name=$("accName").value.trim();
+    await api("/auth/complete",{email:pendingEmail,code:code,state:state,name:name});
+    $("callback").value=""; closeAddModal();
+    await reloadAccounts(); setStatus("accountStatus","登录成功。");
+  } catch(e){setStatus("authStatus",e.message,true);} finally{b.disabled=false;}
+};
+$("send").onclick=async()=>{
+  const text=$("prompt").value.trim(); if(!text)return;
+  const b=$("send"); b.disabled=true; bubble("user",text); $("prompt").value="";
+  history.push({role:"user",content:text});
+  try {
+    const model=$("modelSelect").value;
+    const r=await api("/v1/messages",{model:model,max_tokens:1024,messages:history});
+    const answer=(r.content||[]).filter(x=>x.type==="text").map(x=>x.text).join("\n");
+    bubble("assistant",answer||"（空回复）","",r.model||"");
+    history.push({role:"assistant",content:r.content||[]});
+    setStatus("messageStatus","");
+  } catch(e){
+    history.pop();
+    const msg=String(e.message||"");
+    setStatus("messageStatus",/429|rate.?limit|限流/i.test(msg)?"发送失败：账号已被 429 限流禁用，请到「账号」页恢复。":`发送失败：${msg}`,true);
+    reloadAccounts().catch(()=>{});  // 429 会禁用账号，立刻同步账号页状态
+  }
+  finally{b.disabled=!accounts.some(a=>a.has_token&&!a.disabled);}
+};
+$("prompt").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();if(!$("send").disabled)$("send").click();}
+});
+$("apSend").onclick=async()=>{
+  const q=$("apQuestion").value.trim(), a=$("apAnswer").value.trim();
+  const b=$("apSend"); b.disabled=true; setStatus("apStatus","调用中…");
+  try {
+    if(!q&&!a) throw new Error("至少填写用户问题或助手回复");
+    let cells=null;
+    const cellsText=$("apCells").value.trim();
+    if(cellsText){cells=JSON.parse(cellsText); if(!Array.isArray(cells))throw new Error("cells 必须是数组");}
+    const r=await api("/v1/context-labels",{user_question:q,assistant_message:a,cells,current_header:$("apHeader").value.trim()});
+    $("apOut").classList.remove("hidden");
+    $("apOut").textContent="header: "+(r.header||"")+"\n\nlabels:\n"+(r.labels||[]).map(x=>`  ${x.id} → ${x.label}`).join("\n");
+    setStatus("apStatus","完成");
+  } catch(e){setStatus("apStatus",e.message,true);}
+  finally{b.disabled=false;}
+};
+async function loadSettings() {
+  const s=await api("/settings");
+  $("backoffBase").value=s.backoff_base;
+  $("backoffMax").value=s.backoff_max;
+  $("maxRetries").value=s.max_retries;
+  $("toolBridge").checked=s.tool_bridge!==false;
+  const mode=(s.proxy_mode||"system").toLowerCase();
+  const radios=[...document.querySelectorAll('input[name="proxyMode"]')];
+  const chosen=radios.find(r=>r.value===mode)||radios[0];
+  chosen.checked=true;
+  $("proxyUrl").value=s.proxy_url||"";
+  $("proxyHint").textContent=`系统代理：${s.system_proxy||"未检测到"}；当前生效：${s.effective_proxy||"直连"}`;
+}
+$("saveBridge").onclick=async()=>{
+  const b=$("saveBridge"); b.disabled=true;
+  try {
+    const s=await api("/settings",{tool_bridge:$("toolBridge").checked});
+    $("toolBridge").checked=s.tool_bridge!==false;
+    setStatus("bridgeStatus","已保存");
+  } catch(e){setStatus("bridgeStatus",e.message,true);}
+  finally{b.disabled=false;}
+};
+$("saveSettings").onclick=async()=>{
+  const b=$("saveSettings"); b.disabled=true;
+  try {
+    const s=await api("/settings",{
+      backoff_base:Number($("backoffBase").value||0),
+      backoff_max:Number($("backoffMax").value||0),
+      max_retries:Number($("maxRetries").value||0),
+    });
+      $("backoffBase").value=s.backoff_base; $("backoffMax").value=s.backoff_max; $("maxRetries").value=s.max_retries;
+    setStatus("settingsStatus","已保存");
+  } catch(e){setStatus("settingsStatus",e.message,true);}
+  finally{b.disabled=false;}
+};
+function proxyMode(){return (document.querySelector('input[name="proxyMode"]:checked')||{}).value||"system";}
+$("syncProxy").onclick=async()=>{
+  const b=$("syncProxy"); b.disabled=true;
+  try {
+    const s=await api("/settings",{proxy_mode:"system",proxy_url:$("proxyUrl").value.trim()});
+    $("proxyUrl").value=s.proxy_url||"";
+    $("proxyHint").textContent=`系统代理：${s.system_proxy||"未检测到"}；当前生效：${s.effective_proxy||"直连"}`;
+    setStatus("proxyStatus","已同步系统代理");
+  } catch(e){setStatus("proxyStatus",e.message,true);}
+  finally{b.disabled=false;}
+};
+$("saveProxy").onclick=async()=>{
+  const b=$("saveProxy"); b.disabled=true;
+  try {
+    const s=await api("/settings",{proxy_mode:proxyMode(),proxy_url:$("proxyUrl").value.trim()});
+    const radios=[...document.querySelectorAll('input[name="proxyMode"]')];
+    const chosen=radios.find(r=>r.value===(s.proxy_mode||"system"))||radios[0];
+    chosen.checked=true;
+    $("proxyUrl").value=s.proxy_url||"";
+    $("proxyHint").textContent=`系统代理：${s.system_proxy||"未检测到"}；当前生效：${s.effective_proxy||"直连"}`;
+    setStatus("proxyStatus","已保存，立即生效");
+  } catch(e){setStatus("proxyStatus",e.message,true);}
+  finally{b.disabled=false;}
+};
+loadSettings().catch(e=>setStatus("settingsStatus",e.message,true));
+
+async function loadModels() {
+  try {
+    const d=await api("/v1/models");
+    const sel=$("modelSelect"); const cur=sel.value;
+    sel.replaceChildren();
+    for(const m of d.data||[]) {
+      const o=document.createElement("option");
+      o.value=m.id; o.textContent=m.display_name||m.id; sel.append(o);
+    }
+    sel.value=[...sel.options].some(o=>o.value===cur)?cur:(sel.options[0]?.value||"");
+  } catch(e) {}
+}
+async function runCheck(url) {
+  $("checkOut").replaceChildren();
+  setStatus("checkStatus","检测中…（每个模型约 1–3 秒）");
+  try {
+    const d=await api(url);
+    for(const r of d.results||[]) {
+      const row=document.createElement("div"); row.className="checkrow";
+      const name=document.createElement("span"); name.textContent=r.model;
+      const tag=document.createElement("span");
+      tag.className="tag "+(r.ok?"ok":"bad");
+      tag.textContent=r.ok?`可用 ${r.ms}ms`:`失败 ${r.status||""} ${r.ms}ms`;
+      row.append(name,tag); $("checkOut").append(row);
+    }
+    const ok=(d.results||[]).filter(x=>x.ok).length;
+    setStatus("checkStatus",`可用 ${ok}/${(d.results||[]).length}`);
+  } catch(e){setStatus("checkStatus",e.message,true);}
+}
+$("checkModels").onclick=async()=>{
+  const b=$("checkModels"); b.disabled=true;
+  try { await runCheck("/v1/models/check"); } finally { b.disabled=false; }
+};
+$("checkOne").onclick=async()=>{
+  const id=$("checkModelInput").value.trim();
+  if(!id){setStatus("checkStatus","请输入模型 id",true);return;}
+  const b=$("checkOne"); b.disabled=true;
+  try { await runCheck("/v1/models/check?model="+encodeURIComponent(id)); }
+  finally { b.disabled=false; }
+};
+loadModels();
+reloadAccounts().catch(e=>setStatus("accountStatus",e.message,true));
+
+function appendLog(text) {
+  const box=$("logs");
+  const empty=$("logsEmpty"); if(empty)empty.remove();
+  const line=document.createElement("div"); line.className="line";
+  line.textContent=text;
+  if(/\bERROR\b/.test(text))line.className="line error";
+  else if(/\bWARN(ING)?\b/.test(text))line.className="line warn";
+  else if(/INFO/i.test(text))line.className="line info";
+  box.append(line);
+  if($("logFollow").checked)box.scrollTop=box.scrollHeight;
+  while(box.childElementCount>500)box.firstChild.remove();
+}
+let logSource=null;
+function setLogState(text, on) {
+  $("logStateText").textContent=text;
+  $("logDot").className="dot"+(on?" on":on===false?" off":"");
+}
+function connectLogs() {
+  if(logSource)logSource.close();
+  setLogState("连接中…",null);
+  logSource=new EventSource("/logs");
+  logSource.onmessage=e=>appendLog(e.data);
+  logSource.onopen=()=>setLogState("已连接",true);
+  logSource.onerror=()=>{setLogState("断开，重连中…",false);logSource.close();setTimeout(connectLogs,2000);};
+}
+$("logClear").onclick=()=>{
+  const box=$("logs");
+  box.replaceChildren();
+  const e=document.createElement("div"); e.id="logsEmpty"; e.className="logsempty"; e.textContent="等待日志…";
+  box.append(e);
+};
+api("/health").then(d=>{if(d.version)$("ver").textContent="v"+d.version;}).catch(()=>{});
+connectLogs();
+</script>
+</body>
+</html>
