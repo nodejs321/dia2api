@@ -90,7 +90,7 @@
         try { win.name = 'dia_' + email + '|dia_name=' + encodeURIComponent(name || ''); } catch (e) {}
     }
 
-    // 名字兜底：邮箱前缀拿不到时随机生成
+    // 名字兜底：邮箱拿不到时随机生成
     function randomName() {
         return 'dia' + Math.random().toString(36).slice(2, 8);
     }
@@ -269,7 +269,7 @@
             if (starting) { resolve({ ok: false, error: '已在自动注册中' }); return; }
             const email = getEmail();
             if (!email) { resolve({ ok: false, error: '邮箱函数返回空' }); return; }
-            const name = email.split('@')[0];
+            const name = email;
             starting = true;
             log('注册邮箱:', email, '名字:', name);
             openSignup(email, name, (ok, error) => {
@@ -356,8 +356,8 @@
             waitFor('#password, [data-testid="dia-password-input-idf-testid"]', pwd => {
                 const full = document.querySelector('#fullname, [data-testid="dia-full-name-input-idf-testid"]');
                 fillInput(pwd, 'Di@' + Math.random().toString(36).slice(2, 12));
-                // 名字：网页填的 → 邮箱前缀 → 随机
-                if (full) fillInput(full, resolveName() || email.split('@')[0] || randomName());
+                // 名字：网页填的 → 完整邮箱 → 随机
+                if (full) fillInput(full, resolveName() || email || randomName());
                 const submit = document.querySelector('[data-testid="dia-pii-submit-idf-testid"]')
                     || findByText('button', /创建帐户|create account/i);
                 if (submit) clickAndWait(submit, '创建帐户', () => !!new URLSearchParams(location.search).get('code'), null);

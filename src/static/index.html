@@ -163,7 +163,7 @@ body.modal-open{overflow:hidden}
       <div class="muted">填邮箱 → 获取登录链接并手动打开 → 完成 Atlassian 登录 → 复制回跳地址粘贴到下方 → 完成登录。</div>
       <div class="warnbox">如果浏览器已经登录过 Dia/Atlassian，可能处于登录态导致账号直接跳转登录成功；请先清理该站点 cookie 或退出登录，再重试。</div>
       <input id="email" type="text" inputmode="email" name="dia2api_user" autocomplete="off" placeholder="邮箱" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
-      <input id="accName" type="text" autocomplete="off" placeholder="名字（可选，用于区分账号）" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
+      <input id="accName" type="text" autocomplete="off" placeholder="名字（默认完整邮箱，可改）" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
       <div class="row"><button id="sso" type="button">获取登录链接</button></div>
       <div id="loginLink" class="result hidden"><a id="loginLinkA" href="#" target="_blank" rel="noopener" style="color:var(--accent);word-break:break-all"></a></div>
       <textarea id="callback" rows="2" placeholder="粘贴回跳 URL，或 code|state" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></textarea>
@@ -390,6 +390,7 @@ function openAddModal() {
   setStatus("authStatus","");
   $("loginLink").classList.add("hidden");
   $("callback").value="";
+  $("accName").value=pendingEmail||"";
   $("email").focus();
 }
 function closeAddModal() {
@@ -423,8 +424,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAddModal();});
 $("sso").onclick=async()=>{
   const b=$("sso"); b.disabled=true;
   try {
+    const previousEmail=pendingEmail;
     pendingEmail=$("email").value.trim();
     if(!pendingEmail)throw new Error("请输入邮箱");
+    const nameBox=$("accName");
+    if(!nameBox.value.trim()||nameBox.value.trim()===previousEmail)nameBox.value=pendingEmail;
     const flow=await api("/auth/method",{email:pendingEmail});
     pendingState=flow.state||"";
     const url=flow.redirect_url||"";
