@@ -4,6 +4,8 @@
 
 > 这是一个协议逆向与学习性质的个人项目，与 Dia / Atlassian 无任何官方关联。请遵守对应服务条款，自行承担使用风险。
 
+> 本项目首发于 [LINUX DO](https://linux.do) 社区，感谢社区佬友的反馈与支持。
+
 ## 功能
 
 - **Anthropic Messages 兼容**：`POST /v1/messages`，支持流式与非流式，`model` 必填。
@@ -12,7 +14,7 @@
 - **工具调用桥接**：Dia 只认白名单内的工具名，其余工具通过系统提示中的 `<client_tools>` 清单桥接成 `tool_use` 返回，兼容 MCP 工具。
 - **上下文摘要**：调用 `/aiproxy`（supertabs）生成标题与摘要标签。
 - **本地管理页**：账号 / 设置 / 对话 / 日志四栏，支持移动端。
-- **自动注册（可选）**：基于 ScriptCat 用户脚本，需自行配置邮箱与收件 API，见 `registrar/README.md`。
+- **自动注册（可选）**：基于 ScriptCat 用户脚本，需自行配置邮箱与收件 API，见 [registrar/README.md](registrar/README.md)。
 
 ## 安装与运行
 
