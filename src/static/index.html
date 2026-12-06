@@ -181,7 +181,9 @@ body.modal-open{overflow:hidden}
       <label class="muted">退避基础(秒) <input id="backoffBase" class="num" type="number" min="0" max="60" step="0.5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
       <label class="muted">退避上限(秒) <input id="backoffMax" class="num" type="number" min="0" max="120" step="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
       <label class="muted">最大重试 <input id="maxRetries" class="num" type="number" min="0" max="10" step="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
+      <label class="muted">会话绑定时限(秒) <input id="stickyTtl" class="num" type="number" min="0" max="86400" step="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"></label>
     </div>
+    <div class="muted">粘性会话超过此时限自动解绑，下次请求重新挑可用账号；0 表示不限时。</div>
     <div class="row"><button id="saveSettings" type="button">保存</button><span id="settingsStatus" class="status" role="status"></span></div>
   </section>
 
@@ -491,6 +493,7 @@ async function loadSettings() {
   $("backoffBase").value=s.backoff_base;
   $("backoffMax").value=s.backoff_max;
   $("maxRetries").value=s.max_retries;
+  $("stickyTtl").value=s.sticky_ttl;
   $("toolBridge").checked=s.tool_bridge!==false;
   const mode=(s.proxy_mode||"system").toLowerCase();
   const radios=[...document.querySelectorAll('input[name="proxyMode"]')];
@@ -515,8 +518,9 @@ $("saveSettings").onclick=async()=>{
       backoff_base:Number($("backoffBase").value||0),
       backoff_max:Number($("backoffMax").value||0),
       max_retries:Number($("maxRetries").value||0),
+      sticky_ttl:Number($("stickyTtl").value||0),
     });
-      $("backoffBase").value=s.backoff_base; $("backoffMax").value=s.backoff_max; $("maxRetries").value=s.max_retries;
+      $("backoffBase").value=s.backoff_base; $("backoffMax").value=s.backoff_max; $("maxRetries").value=s.max_retries; $("stickyTtl").value=s.sticky_ttl;
     setStatus("settingsStatus","已保存");
   } catch(e){setStatus("settingsStatus",e.message,true);}
   finally{b.disabled=false;}

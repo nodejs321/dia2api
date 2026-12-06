@@ -281,12 +281,20 @@ def create_app(settings: Settings) -> FastAPI:
             except (TypeError, ValueError):
                 return _error(400, "max_retries must be an integer", "invalid_request_error")
             settings.max_retries = min(max(value, 0), 10)
+        if "sticky_ttl" in body:
+            try:
+                value = float(body["sticky_ttl"])
+            except (TypeError, ValueError):
+                return _error(400, "sticky_ttl must be a number", "invalid_request_error")
+            settings.sticky_ttl = min(max(value, 0), 86400)
+            dia_auth.sticky_ttl = settings.sticky_ttl
         settings.save()
         log.info(
             "settings updated tool_bridge=%s backoff_base=%s "
-            "backoff_max=%s max_retries=%s proxy=%s",
+            "backoff_max=%s max_retries=%s sticky_ttl=%s proxy=%s",
             settings.tool_bridge, settings.backoff_base,
-            settings.backoff_max, settings.max_retries, settings.proxy_resolver()(),
+            settings.backoff_max, settings.max_retries, settings.sticky_ttl,
+            settings.proxy_resolver()(),
         )
         return settings.public()
 

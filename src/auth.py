@@ -41,6 +41,13 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
 
+def _as_float(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -218,12 +225,14 @@ class DiaAuth:
         environment: str = "Release",
         timeout: float = 30.0,
         device_identity: bool = False,
+        sticky_ttl: float = 0.0,
     ):
         self.base_url = base_url.rstrip("/")
         self.client_version = client_version
         self.environment = environment
         self.timeout = timeout
         self.device_identity = device_identity
+        self.sticky_ttl = sticky_ttl
         self.state_dir = Path(state_dir or ".state")
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self._transport = _Transport(timeout)
@@ -265,28 +274,39 @@ class DiaAuth:
 
     # -- sticky session binding -------------------------------------------
     def session_account(self, session_id: str) -> str:
-        """会话绑定的账号名；没绑定或账号已不可用就返回空串。"""
+        """会话绑定的账号名；解析失败、超时或账号不可用就清理并返回空串。"""
         if not session_id:
             return ""
         with self._lock:
             bindings = state.load_accounts(self.state_dir).get("sessions")
             if not isinstance(bindings, dict):
                 return ""
-            name = str(bindings.get(session_id) or "")
-            if not name or name not in self._accounts:
+            entry = bindings.get(session_id)
+            # 只认 {"account": ..., "at": ...}；其它格式一律当坏数据清掉。
+            name = str(entry.get("account") or "") if isinstance(entry, dict) else ""
+            stamp = _as_float(entry.get("at")) if isinstance(entry, dict) else None
+            if not name or stamp is None:
+                self.unbind_session(session_id)
+                return ""
+            if name not in self._accounts:
+                return ""
+            ttl = float(getattr(self, "sticky_ttl", 0) or 0)
+            if ttl > 0 and time.time() - stamp > ttl:
+                self.unbind_session(session_id)
                 return ""
             return name
 
     def bind_session(self, session_id: str, account_id: str) -> None:
         if not session_id or not account_id:
             return
+        value = {"account": account_id, "at": time.time()}
         with self._lock:
             def mutate(accounts: dict[str, Any]):
                 bindings = accounts.get("sessions")
                 if not isinstance(bindings, dict):
                     bindings = {}
                     accounts["sessions"] = bindings
-                bindings[session_id] = account_id
+                bindings[session_id] = value
             state.update_accounts(self.state_dir, mutate)
 
     def unbind_session(self, session_id: str) -> None:
@@ -308,7 +328,34 @@ class DiaAuth:
                 for key, value in accounts.items()
                 if isinstance(accounts, dict) and isinstance(value, dict)
             }
+            self._prune_sessions()
             return self.credentials
+
+    def _prune_sessions(self) -> None:
+        """启动时清掉格式不对或超时的会话绑定。"""
+        ttl = float(getattr(self, "sticky_ttl", 0) or 0)
+        now = time.time()
+        with self._lock:
+            def mutate(accounts: dict[str, Any]):
+                bindings = accounts.get("sessions")
+                if not isinstance(bindings, dict):
+                    return
+                kept = {}
+                for key, entry in bindings.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    name = str(entry.get("account") or "")
+                    stamp = _as_float(entry.get("at"))
+                    if not name or name not in self._accounts or stamp is None:
+                        continue
+                    if ttl > 0 and now - stamp > ttl:
+                        continue
+                    kept[key] = entry
+                if kept:
+                    accounts["sessions"] = kept
+                else:
+                    accounts.pop("sessions", None)
+            state.update_accounts(self.state_dir, mutate)
 
     def current_credentials(self) -> Credentials:
         with self._lock:

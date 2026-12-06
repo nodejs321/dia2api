@@ -44,6 +44,8 @@ class Settings:
     backoff_base: float = 1.0
     backoff_max: float = 8.0
     max_retries: int = 2
+    # 粘性会话绑定有效期（秒），超时自动解绑，让会话重新挑可用账号
+    sticky_ttl: float = 3600.0
     # 转发前把 tools 收敛到 Dia 白名单，避免上游 400 unrecognized tool
     filter_tools: bool = True
     allowed_tools: tuple[str, ...] = DIA_ALLOWED_TOOLS
@@ -58,6 +60,7 @@ class Settings:
             "backoff_base": self.backoff_base,
             "backoff_max": self.backoff_max,
             "max_retries": self.max_retries,
+            "sticky_ttl": self.sticky_ttl,
             "tool_bridge": self.tool_bridge,
             "proxy_mode": str(self.proxy_mode or "system").lower(),
             "proxy_url": self.proxy_url,
@@ -74,7 +77,7 @@ class Settings:
         """Persist web-editable settings into config.json."""
         from . import state
         keys = ("proxy_mode", "proxy_url", "backoff_base",
-                "backoff_max", "max_retries", "tool_bridge")
+                "backoff_max", "max_retries", "sticky_ttl", "tool_bridge")
         state.update_config(
             self.state_dir,
             lambda config: config.__setitem__(
@@ -102,5 +105,10 @@ class Settings:
         if "max_retries" in saved:
             try:
                 self.max_retries = int(saved["max_retries"])
+            except (TypeError, ValueError):
+                pass
+        if "sticky_ttl" in saved:
+            try:
+                self.sticky_ttl = float(saved["sticky_ttl"])
             except (TypeError, ValueError):
                 pass

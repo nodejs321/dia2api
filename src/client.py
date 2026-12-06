@@ -370,6 +370,7 @@ class DiaClient:
             environment=settings.environment,
             timeout=settings.request_timeout,
             device_identity=settings.device_identity,
+            sticky_ttl=getattr(settings, "sticky_ttl", 0.0),
         )
         self.auth._transport.set_resolver(resolver)
         self.transport = _Transport(settings.request_timeout, resolver=resolver)
@@ -567,7 +568,7 @@ class DiaClient:
 
     def _retry_or_failover(self, exc: "DiaError", retry: int,
                            max_retries: int, index: int, ordered: list[str],
-                           account_id: str) -> str:
+                           account_id: str, session_id: str = "") -> str:
         """限流先退避重试，再决定换号还是抛出。
 
         只有 429 算限流。470 是上游直接拒绝，重试和换号都无意义，原样抛出。
@@ -582,6 +583,13 @@ class DiaClient:
                 )
             except Exception:  # noqa: BLE001
                 pass
+            if session_id:
+                # 粘性会话把 ordered 缩成了绑定账号一个；解绑后把其余可用
+                # 账号补进来，否则候选耗尽无法换号，直接抛错。
+                self.auth.unbind_session(session_id)
+                for candidate in self._account_order(""):
+                    if candidate not in ordered:
+                        ordered.append(candidate)
             if index + 1 < len(ordered):
                 log_failover(account_id, exc)
                 return "next"
@@ -619,7 +627,8 @@ class DiaClient:
                 except DiaError as exc:
                     last = exc
                     action = self._retry_or_failover(
-                        exc, retry, max_retries, index, ordered, account_id)
+                        exc, retry, max_retries, index, ordered, account_id,
+                        session_id=session_id or "")
                     if action == "retry":
                         retry += 1
                         continue
@@ -652,7 +661,8 @@ class DiaClient:
                 except DiaError as exc:
                     last = exc
                     action = self._retry_or_failover(
-                        exc, retry, max_retries, index, ordered, account_id)
+                        exc, retry, max_retries, index, ordered, account_id,
+                        session_id=session_id or "")
                     if action == "retry":
                         retry += 1
                         continue

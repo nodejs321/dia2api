@@ -10,6 +10,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from src import client as dia  # noqa: E402
+from src import state as state_mod  # noqa: E402
 from src.state import ACCOUNTS_NAME  # noqa: E402
 from src.auth import (  # noqa: E402
     CLOUDFLARE_BLOCK_MESSAGE,
@@ -374,6 +375,89 @@ def test_sticky_session() -> None:
         client.calls.clear()
         client._chat_stream({}, session_id="sess-2")
         check("other session picks usable", client.calls == ["b"], str(client.calls))
+
+
+def test_sticky_session_429_switches_within_request() -> None:
+    """绑定账号在本次请求里 429：解绑后立刻换到其它可用账号。"""
+    with tempfile.TemporaryDirectory() as root:
+        settings = SimpleNamespace(backoff_base=0.0, backoff_max=0.0, max_retries=0)
+        client = _bare_client(_two_account_state(Path(root)), settings)
+
+        def fake_once(payload, **kw):
+            client.calls.append(client.auth.current_account_id())
+            if len(client.calls) == 1:
+                raise dia.DiaError("rate limited", 429)
+            return 200, []
+
+        client._chat_stream_once = fake_once
+
+        # 先把会话钉在 a 上
+        client.auth.bind_session("sess-x", "a")
+        result = client._chat_stream({}, session_id="sess-x")
+        check("429 in sticky session switched to b",
+              client.calls == ["a", "b"], str(client.calls))
+        check("429 in sticky session succeeded", result == (200, []))
+        check("429 in sticky session rebound to b",
+              client.auth.session_account("sess-x") == "b")
+        check("429 in sticky session left a disabled",
+              client.auth.account_disabled("a"))
+
+
+def test_sticky_session_ttl() -> None:
+    """绑定超时或格式不对就清理；0 表示不限时。"""
+    import time
+
+    with tempfile.TemporaryDirectory() as root:
+        state = _two_account_state(Path(root))
+        auth = DiaAuth(state_dir=state, device_identity=False, sticky_ttl=60.0)
+
+        auth.bind_session("s1", "a")
+        check("fresh binding valid", auth.session_account("s1") == "a")
+
+        def age(entry):
+            saved = entry.get("sessions") or {}
+            if "s1" in saved:
+                saved["s1"]["at"] = time.time() - 61
+        state_mod.update_accounts(state, age)
+        check("expired binding cleared", auth.session_account("s1") == "")
+        saved = state_mod.load_accounts(state).get("sessions") or {}
+        check("expired binding removed from file", "s1" not in saved)
+
+        # 格式不对：解析失败，清理
+        state_mod.update_accounts(
+            state, lambda entry: entry.__setitem__("sessions", {"s2": "a"}))
+        check("bad binding cleared", auth.session_account("s2") == "")
+        saved = state_mod.load_accounts(state).get("sessions") or {}
+        check("bad binding removed from file", "s2" not in saved)
+
+        # 坏时间戳：清理
+        state_mod.update_accounts(
+            state, lambda entry: entry.__setitem__(
+                "sessions", {"s3": {"account": "a", "at": "bad"}}))
+        check("bad timestamp cleared", auth.session_account("s3") == "")
+
+        # ttl=0：绑定不受时限约束
+        auth.sticky_ttl = 0.0
+        auth.bind_session("s4", "b")
+        check("ttl zero keeps fresh binding", auth.session_account("s4") == "b")
+        state_mod.update_accounts(
+            state, lambda entry: entry["sessions"].__setitem__(
+                "s4", {"account": "b", "at": time.time() - 99999}))
+        check("ttl zero ignores age", auth.session_account("s4") == "b")
+
+        # load() 启动时整体清理坏格式与过期绑定
+        state_mod.update_accounts(
+            state, lambda entry: entry.__setitem__("sessions", {
+                "good": {"account": "a", "at": time.time()},
+                "old": {"account": "a", "at": time.time() - 99999},
+                "bad": "a",
+            }))
+        auth.sticky_ttl = 60.0
+        auth.load()
+        saved = state_mod.load_accounts(state).get("sessions") or {}
+        check("prune keeps fresh", "good" in saved)
+        check("prune drops expired", "old" not in saved)
+        check("prune drops malformed", "bad" not in saved)
 
 
 def test_cloudflare_block() -> None:
@@ -1142,6 +1226,8 @@ if __name__ == "__main__":
     test_470_is_not_rate_limit()
     test_auto_select_account()
     test_sticky_session()
+    test_sticky_session_429_switches_within_request()
+    test_sticky_session_ttl()
     test_cloudflare_block()
     test_tool_filter()
     test_tool_bridge()
