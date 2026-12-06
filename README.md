@@ -70,6 +70,10 @@ python -m pytest src/tests -q
 
 本项目仅供协议学习与个人本地使用。使用者需自行确保遵守 Dia / Atlassian 的服务条款及相关法律法规。作者不对任何滥用、账号封禁或数据丢失负责。
 
+## 友情链接
+
+- [LINUX DO](https://linux.do) — 本项目首发社区，感谢佬友们的反馈与支持
+
 ## License
 
 [MIT](LICENSE)
