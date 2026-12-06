@@ -4,7 +4,7 @@
 
 > 这是一个协议逆向与学习性质的个人项目，与 Dia / Atlassian 无任何官方关联。请遵守对应服务条款，自行承担使用风险。
 
-> 本项目首发于 [LINUX DO](https://linux.do) 社区，感谢社区佬友的反馈与支持。
+[![首发于 LINUX DO](https://img.shields.io/badge/首发于-LINUX%20DO-blue?style=flat-square)](https://linux.do)
 
 ## 功能
 
