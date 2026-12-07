@@ -356,8 +356,8 @@
             waitFor('#password, [data-testid="dia-password-input-idf-testid"]', pwd => {
                 const full = document.querySelector('#fullname, [data-testid="dia-full-name-input-idf-testid"]');
                 fillInput(pwd, 'Di@' + Math.random().toString(36).slice(2, 12));
-                // 名字：网页填的 → 完整邮箱 → 随机
-                if (full) fillInput(full, resolveName() || email || randomName());
+                // Atlassian 全名用随机名，不用邮箱
+                if (full) fillInput(full, randomName());
                 const submit = document.querySelector('[data-testid="dia-pii-submit-idf-testid"]')
                     || findByText('button', /创建帐户|create account/i);
                 if (submit) clickAndWait(submit, '创建帐户', () => !!new URLSearchParams(location.search).get('code'), null);

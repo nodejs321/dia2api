@@ -115,6 +115,27 @@ def test_reuse_updates_in_place() -> None:
               auth._accounts["acc"]["access_token"] == "new")
 
 
+def test_store_records_email_and_name() -> None:
+    """登录/重登同时记录 email 与 name；刷新时 email 不丢。"""
+    with tempfile.TemporaryDirectory() as root:
+        auth = DiaAuth(state_dir=Path(root), device_identity=False)
+        payload = {"credentials": {"accessToken": "t1", "expiresIn": 3600}}
+        creds = auth._store_credentials(payload, "显示名", email="user@example.com")
+        check("email recorded", creds.email == "user@example.com", creds.email)
+        check("name recorded", creds.name == "显示名", creds.name)
+        entry = auth.list_accounts()[0]
+        check("email listed", entry.get("email") == "user@example.com", str(entry))
+        check("name listed", entry.get("name") == "显示名", str(entry))
+
+        auth._store_credentials(payload, "显示名", reuse=True)
+        check("email kept on refresh",
+              auth.list_accounts()[0].get("email") == "user@example.com",
+              str(auth.list_accounts()[0]))
+
+        restored = type(creds).from_dict(creds.to_dict())
+        check("email survives to_dict", restored.email == "user@example.com")
+
+
 def test_rename_account() -> None:
     with tempfile.TemporaryDirectory() as root:
         auth = DiaAuth(state_dir=Path(root), device_identity=False)
@@ -1104,7 +1125,7 @@ def test_session_id() -> None:
         check("device id is 64 hex", bool(_re.fullmatch(r"[0-9a-f]{64}", d1)), d1)
         check("device id persists", d1 == d2, f"{d1} != {d2}")
         header = a1.signed_device_header()
-        check("device header stays ed25519", "." in header and header != d1,
+        check("device header has id and payload", ":" in header and header != d1,
               header[:40])
 
     class Headers(dia.DiaClient):
@@ -1128,7 +1149,7 @@ def test_session_id() -> None:
           and "tool-search-tool-2025-10-19" in betas, betas)
     other = Headers()._headers(True, creds, session_id="SESSION-X")
     check("headers keep message id per request",
-          headers.get("X-User-Message-ID") != other.get("X-User-Message-ID"))
+          headers.get("X-BCNY-Message-Id") != other.get("X-BCNY-Message-Id"))
 
     # /aiproxy 是后台任务，不该带 anthropic-* 与会话头
     proxy = client._headers(True, creds, session_id="SESSION-X", path="/aiproxy")
@@ -1241,6 +1262,7 @@ if __name__ == "__main__":
     test_store_keeps_existing_accounts()
     test_duplicate_name_gets_suffix()
     test_reuse_updates_in_place()
+    test_store_records_email_and_name()
     test_rename_account()
     test_proxy_modes()
     test_settings_persist()

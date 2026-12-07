@@ -16,6 +16,7 @@ import re
 import time
 import threading
 import urllib.parse
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -106,8 +107,9 @@ class Credentials:
     expires_at: float = 0.0
     user_id: str = ""
     token_type: str = "Bearer"
-    # 账号名是唯一标识；登录用的邮箱只在上游请求里出现，不落盘。
+    # 账号名是唯一标识；email 单独记录，便于区分来源。
     name: str = ""
+    email: str = ""
     oauth_account: dict[str, Any] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict)
 
@@ -132,6 +134,7 @@ class Credentials:
             "user_id": self.user_id,
             "token_type": self.token_type,
             "name": self.name,
+            "email": self.email,
             "oauth_account": self.oauth_account,
         }
 
@@ -146,6 +149,7 @@ class Credentials:
             user_id=str(data.get("user_id") or ""),
             token_type=str(data.get("token_type") or "Bearer"),
             name=str(data.get("name") or ""),
+            email=str(data.get("email") or ""),
             oauth_account=dict(oauth) if isinstance(oauth, dict) else {},
         )
 
@@ -377,6 +381,7 @@ class DiaAuth:
                 {
                     "id": key,
                     "name": str(value.get("name") or key),
+                    "email": str(value.get("email") or ""),
                     "user_id": str(value.get("user_id") or ""),
                     "expires_at": float(value.get("expires_at") or 0),
                     "has_token": bool(value.get("access_token")),
@@ -477,21 +482,47 @@ class DiaAuth:
             return current
         return state.update_config(self.state_dir, mutate)
 
+    def device_uuid(self) -> str:
+        """签名用的设备 UUID（大写带连字符），首次生成后持久化。
+
+        与 metadata.user_id 里的 64 位 hex device_id 是两套标识：这一套
+        对应官方的 ``DeviceIdentity``，参与 header 与 body 的签名。
+        """
+        def mutate(config: dict[str, Any]):
+            current = str(config.get("device_uuid") or "")
+            if not re.fullmatch(r"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}", current):
+                current = str(uuid.uuid4()).upper()
+                config["device_uuid"] = current
+            return current
+        return state.update_config(self.state_dir, mutate)
+
     def device_signature(self, message: bytes) -> str:
         return _b64url(ed25519_sign(self._device_seed(), message))
 
+    def _signed_payload(self, device_uuid: str) -> str:
+        """base64url(hex(时间戳ms)|hex(签名)|hex(公钥))。
+
+        签名内容是 ``device_uuid|时间戳ms``（十进制），用 Ed25519 私钥签。
+        """
+        ts = int(time.time() * 1000)
+        signed = f"{device_uuid}|{ts}".encode("utf-8")
+        sig = ed25519_sign(self._device_seed(), signed)
+        pub = ed25519_public_key(self._device_seed())
+        # 第一段是时间戳十进制字符串的 ASCII hex，不是时间戳整数的 hex
+        ts_hex = str(ts).encode("ascii").hex()
+        return _b64url(
+            f"{ts_hex}|{sig.hex()}|{pub.hex()}".encode("ascii")
+        )
+
     def signed_device_header(self) -> str:
-        # 头部沿用 Ed25519 公钥+签名，与 /key-exchange 校验的形态保持一致
-        pub = _b64url(ed25519_public_key(self._device_seed()))
-        return f"{pub}.{self.device_signature(pub.encode('utf-8'))}"
+        device_uuid = self.device_uuid()
+        return f"{device_uuid}:{self._signed_payload(device_uuid)}"
 
     def device_fields(self, payload: dict[str, Any]) -> dict[str, str]:
-        canonical = json.dumps(
-            payload, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
+        device_uuid = self.device_uuid()
         return {
-            "deviceId": self.device_id(),
-            "deviceSignature": self.device_signature(canonical),
+            "deviceId": device_uuid,
+            "deviceSignature": self._signed_payload(device_uuid),
         }
     # -- request helpers --------------------------------------------------
     def _warm_cf_cookie(self) -> None:
@@ -640,8 +671,8 @@ class DiaAuth:
             params={"embed_flow": "true"},
             device=True,
         )
-        # 同名账号重新登录视为更新，不新建
-        return self._store_credentials(data, name or email, reuse=True)
+        # 同名账号重新登录视为更新，不新建；email 单独记录
+        return self._store_credentials(data, name or email, reuse=True, email=email)
 
     def refresh(self, refresh_token: str = "", account_id: str = "") -> Credentials:
         with self._lock:
@@ -684,7 +715,7 @@ class DiaAuth:
             return data
 
     def _store_credentials(self, data: dict[str, Any], name: str,
-                           reuse: bool = False) -> Credentials:
+                           reuse: bool = False, email: str = "") -> Credentials:
         """保存凭据。
 
         ``reuse=True`` 表示更新已有账号（刷新 token、重新登录同名账号），
@@ -708,6 +739,8 @@ class DiaAuth:
             expires_at = time.time() + float(expires_in)
         except (TypeError, ValueError):
             expires_at = 0.0
+        if reuse and not email:
+            email = str((self._accounts.get(name) or {}).get("email") or "")
         self.credentials = Credentials(
             access_token=access,
             session_token=str(node.get("token") or access),
@@ -718,6 +751,7 @@ class DiaAuth:
             ),
             token_type=str(node.get("tokenType") or node.get("token_type") or "Bearer"),
             name=name,
+            email=email,
             raw=data,
         )
         with self._lock:
